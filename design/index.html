@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Weekly Alarm — iOS Design</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  color: #f6f5f2;
+  background: #131413;
+  font-synthesis: none;
+  --amber: #ffd087;
+  --orange: #fc8a45;
+  --muted: #a4a3a0;
+  --cover: url('dawn.jpg');
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+button, select, input { font: inherit }
+button, select { color: inherit }
+button { border: 0; cursor: pointer }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px }
+[hidden] { display: none !important }
+
+.board { max-width: 1580px; padding: 40px 48px 52px; margin: auto }
+.masthead { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; padding-bottom: 28px; border-bottom: 1px solid #343432 }
+.project { display: flex; gap: 19px; align-items: center }
+.project-mark { width: 58px; height: 58px; padding: 8px; border-radius: 17px; flex: none; background: #050505; border: 1px solid #363633 }
+.project-mark .dial { width: 100% }
+h1 { font-size: clamp(38px, 5vw, 76px); font-weight: 670; line-height: .96; margin: 0; letter-spacing: -.068em }
+.subtitle { color: #b7b6af; font-size: 14px; margin: 13px 0 0; line-height: 1.6 }
+.board-tabs, .state-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid #393935; border-radius: 100px; background: #1d1e1c; max-width: 100%; overflow: auto; scrollbar-width: none }
+.board-tabs button, .state-tabs button { background: transparent; color: #bcbab3; border-radius: 90px; white-space: nowrap; min-height: 44px; padding: 0 15px; font-size: 13px; font-weight: 560 }
+.board-tabs button[aria-pressed=true], .state-tabs button[aria-pressed=true] { color: #171510; background: #f1eadb }
+.section { padding: 31px 0 35px }
+.section + .section { border-top: 1px solid #343432 }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 21px }
+.section-head h2 { margin: 0; font-size: 23px; letter-spacing: -.035em; font-weight: 650 }
+.section-head p { margin: 0; color: #a9a9a2; font-size: 13px }
+.gallery-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px }
+.detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1090px }
+.duo-grid { display: grid; grid-template-columns: 1fr 1.05fr 1.45fr; gap: 23px; align-items: start }
+.figure { min-width: 0; margin: 0 }
+.figure figcaption { padding-top: 12px; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px }
+.figure figcaption strong { font-size: 14px; font-weight: 650 }
+.figure figcaption small { font-size: 11px; color: #a4a39d; line-height: 1.5 }
+.screen-slot { width: 100%; position: relative; overflow: hidden; border-radius: calc(var(--scale, 1) * var(--radius, 42px)); background: #060606; outline: 1px solid #363634; box-shadow: 0 14px 30px #0004 }
+.screen-slot .device { transform: scale(var(--scale, 1)); transform-origin: top left }
+.play { padding-top: 25px }
+.play-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 13px; margin-bottom: 24px }
+.device-select { display: flex; gap: 8px; align-items: center; max-width: 100%; color: #bcbab3; font-size: 13px }
+.device-select select { border: 1px solid #4a4944; border-radius: 100px; background: #22221f; height: 44px; padding: 0 12px; max-width: 290px }
+.play-canvas { width: 100%; margin-inline: auto; display: grid; place-items: start center; min-height: 360px; padding: 24px 16px; background: #1a1a18; border: 1px solid #343432; border-radius: 22px }
+.play-canvas .figure { width: min(100%, var(--device-width)); }
+.play-note { color: #a9a9a2; font-size: 13px; line-height: 1.6 }
+footer { display: flex; flex-wrap: wrap; gap: 10px 20px; border-top: 1px solid #343432; padding-top: 17px; color: #a9a9a2; font-size: 12px }
+footer a { color: #cac6b9; text-underline-offset: 3px }
+@media (max-width: 1050px) {
+  .board { padding-inline: 26px }
+  .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .duo-grid { grid-template-columns: 1fr 1.12fr }
+  .duo-grid .figure:last-child { grid-column: span 2 }
+}
+@media (max-width: 560px) {
+  .board { padding: 24px 18px 32px }
+  .masthead { align-items: flex-start; flex-direction: column }
+  .project { gap: 13px }
+  .project-mark { width: 49px; height: 49px }
+  .project .subtitle { font-size: 12px }
+  .gallery-grid, .duo-grid { grid-template-columns: 1fr; gap: 25px }
+  .duo-grid .figure:last-child { grid-column: auto }
+  .play-canvas { padding: 15px 8px }
+  .section { padding-block: 23px }
+}
+
+/* The artboards use iOS logical points. The review canvas scales each as a whole. */
+.device {
+  position: relative; width: var(--w); height: var(--h);
+  color: #f8f7f4; background: #080809; overflow: hidden; isolation: isolate;
+  border-radius: var(--radius); font-size: 17px;
+  --pad: 24px; --safe-top: 62px; --safe-bottom: 34px;
+  --dial-size: 290px; --rail: 0px; --glass: #242426;
+  --secondary: #adadb3; --hairline: #303034;
+}
+.device.se { --safe-top: 27px; --safe-bottom: 14px; --dial-size: 246px; --pad: 21px }
+.device.mini { --safe-top: 56px; --dial-size: 266px }
+.device.air, .device.plus { --dial-size: 304px; --pad: 26px }
+.device.max { --safe-top: 65px; --dial-size: 318px; --pad: 28px }
+.device.outer { --safe-top: 12px; --rail: 84px; --dial-size: 240px; --pad: 22px }
+.device.inner { --safe-top: 82px; --dial-size: 233px; --pad: 36px }
+.device.inner-wide {
+  --safe-top: 16px; --rail: 84px; --dial-size: 295px; --pad: 27px;
+  --fold-center: calc(var(--w) / 2); --fold-clearance: 20px;
+  --left-panel: calc(var(--fold-center) - var(--fold-clearance));
+  --right-panel-start: calc(var(--fold-center) + var(--fold-clearance));
+}
+.device.landscape { --safe-top: 16px; --safe-bottom: 25px; --pad: 56px }
+.device.outer.landscape { --pad: 22px }
+.screen { position: absolute; inset: var(--safe-top) var(--rail) var(--safe-bottom) 0; display: flex; flex-direction: column; min-height: 0 }
+.status { position: absolute; top: 18px; left: 31px; right: 30px; z-index: 2; display: flex; justify-content: space-between; align-items: center; height: 20px; font-size: 15px; font-weight: 650; pointer-events: none }
+.device.se .status, .device.landscape .status { inset: 6px 22px auto; font-size: 12px; height: 15px }
+.device.inner .status { top: 25px; left: 36px; right: 36px }
+.status-icons { display: inline-flex; align-items: center; gap: 6px }
+.signal { height: 11px; width: 15px; display: flex; align-items: flex-end; gap: 2px }
+.signal i { width: 2.6px; background: currentColor; border-radius: 1px }
+.signal i:nth-child(1) { height: 4px }
+.signal i:nth-child(2) { height: 6px }
+.signal i:nth-child(3) { height: 8px }
+.signal i:nth-child(4) { height: 11px }
+.battery { display: inline-block; width: 23px; height: 11px; border: 1px solid #ffffff80; border-radius: 3px; position: relative }
+.battery::before { content: ""; position: absolute; inset: 1px 3px 1px 1px; border-radius: 1.5px; background: #f5f5f4 }
+.battery::after { content: ""; width: 2px; height: 4px; position: absolute; top: 2px; right: -3px; background: #ffffff90; border-radius: 1px }
+.island { position: absolute; z-index: 1; width: 111px; height: 31px; top: 12px; left: 50%; translate: -50% 0; border-radius: 99px; background: #000; box-shadow: 0 0 0 1px #202022 }
+.device.mini .island, .device.notch .island { width: 143px; height: 27px; top: 0; border-radius: 0 0 15px 15px }
+.device.se .island, .device.inner .island, .device.inner-wide .island, .device.landscape .island { display: none }
+.device.outer .island { display: block; width: 57px; height: 25px; bottom: auto; top: 19px; left: auto; right: 12px; translate: none }
+.device.outer .status, .device.inner-wide .status { left: auto; width: 84px; right: 0; height: auto; top: 57px; gap: 8px; flex-direction: column; font-size: 14px }
+.device.inner-wide .status { top: 21px }
+.home-indicator { position: absolute; width: 130px; height: 5px; border-radius: 100px; background: #f5f5f4; opacity: .85; left: 50%; bottom: 8px; translate: -50% 0; z-index: 5; pointer-events: none }
+.device.se .home-indicator { display: none }
+
+.toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 53px; padding: 3px var(--pad); gap: 12px; flex: none }
+.toolbar-title { font-size: 15px; color: #e7e7e5; font-weight: 610; line-height: 1.25; text-align: center }
+.toolbar > .spacer, .tool { height: 46px; width: 46px; flex: none }
+.tool { position: relative; display: inline-grid; place-items: center; color: #f6f6f3; border-radius: 50%; border: 1px solid #ffffff22; background: linear-gradient(152deg,#333335 0%,#202022 67%); box-shadow: inset 0 1px #ffffff10, 0 4px 12px #0005 }
+.tool:hover, .day-time:hover, .next-time:hover { background-color: #ffffff12; filter: brightness(1.14) }
+.tool[data-active=true] { color: var(--amber); border-color: #a2733d8a }
+.symbol { position: relative; display: inline-block; width: 20px; height: 20px; flex: none; color: inherit }
+.symbol.gear { font: 25px/19px -apple-system, sans-serif; text-align: center }
+.symbol.list::before { content: ""; width: 12px; height: 2px; background: currentColor; border-radius: 2px; position: absolute; top: 4px; right: 0; box-shadow: 0 5px currentColor, 0 10px currentColor }
+.symbol.list::after { content: ""; width: 2.5px; height: 2.5px; background: currentColor; border-radius: 50%; position: absolute; top: 4px; left: 2px; box-shadow: 0 5px currentColor, 0 10px currentColor }
+.symbol.back::before, .symbol.chevron::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 2px 2px; position: absolute; top: 6px; left: 7px; rotate: 45deg; border-radius: 1px }
+.symbol.chevron::before { rotate: 225deg; left: 5px; width: 6px; height: 6px; top: 7px }
+.symbol.clock { border: 1.7px solid currentColor; border-radius: 50%; width: 17px; height: 17px }
+.symbol.clock::before { content:""; position: absolute; width: 5px; height: 6px; top: 2px; left: 6px; border: solid currentColor; border-width: 0 0 1.7px 1.7px }
+.symbol.play-icon::before { content: ""; position: absolute; top: 4px; left: 7px; border: 6px solid transparent; border-left: 9px solid currentColor }
+.symbol.pause-icon::before { content: ""; position: absolute; top: 4px; left: 6px; width: 3px; height: 12px; background: currentColor; box-shadow: 6px 0 currentColor }
+.symbol.stop-icon::before { content: ""; width: 14px; height: 14px; border-radius: 3px; background: currentColor; position: absolute; top: 3px; left: 3px }
+.rail .toolbar { position: absolute; top: 110px; bottom: 56px; right: 0; width: var(--rail); flex-direction: column; justify-content: flex-start; padding: 7px 0; gap: 11px }
+.rail.inner-wide .toolbar { top: 80px }
+.rail .toolbar-title { display: none }
+.rail .toolbar > .spacer { display: none }
+.rail .screen { padding-top: 9px }
+
+.app-content { flex: 1; min-height: 0; width: 100%; overflow: auto; scrollbar-width: none }
+.clock-pane { position: relative; display: flex; height: 100%; min-height: 0; flex-direction: column; padding: 0 var(--pad); text-align: center }
+.clock-stage { flex: 1; min-height: 0; position: relative; display: flex; justify-content: center; align-items: center }
+.clock-pane.is-on .clock-stage { align-items: center }
+.dial { position: relative; width: min(var(--dial-size, 100%), 100%); aspect-ratio: 1; flex: none; color: #fafafa; container-type: inline-size }
+.dial::before { content: ""; position: absolute; inset: 1.35%; border: 2.69cqw solid currentColor; border-radius: 50%; }
+.project-mark .dial::before { border-width: 1px }
+.dial .tick, .dial .hand { position: absolute; height: 100%; width: 100%; inset: 0; rotate: var(--angle) }
+.tick::before { content: ""; position: absolute; top: 7.88%; left: 50%; translate: -50% 0; height: 5.58%; width: .58%; background: currentColor; }
+.tick.major::before { width: 1.54%; height: 8.08%; }
+.project-mark .tick:not(.major) { display: none }
+.hand::before { content: ""; position: absolute; bottom: 50%; left: 50%; translate: -50% 0; width: var(--hand-width); height: var(--hand-length); background: currentColor; border-radius: .3cqw }
+.hand.hour { --hand-width: 4.62%; --hand-length: 28.08% }
+.hand.minute { --hand-width: 3.46%; --hand-length: 41.35% }
+.hand.second { --hand-width: .77%; --hand-length: 41.35% }
+.hand.alarm-hand { --hand-width: 1.92%; --hand-length: 27.88%; color: #ff7800 }
+.dial::after { content: ""; position: absolute; inset: 46.92%; border-radius: 50%; background: currentColor }
+.foot-controls { flex: none; display: grid; justify-items: center; gap: 10px; padding: 14px 0 26px }
+.clock-pane.is-on .foot-controls { padding-top: 4px }
+.master-switch { display: inline-flex; justify-content: space-between; align-items: center; gap: 18px; min-width: 189px; height: 53px; border-radius: 99px; background: linear-gradient(158deg, #323233, #1e1e20 72%); box-shadow: inset 0 1px #ffffff13, 0 8px 20px #0005; border: 1px solid #ffffff27; padding: 0 13px 0 20px; font-size: 16px; font-weight: 660; }
+.toggle-ui { position: relative; display: inline-block; width: 47px; height: 27px; background: #535357; border-radius: 99px; box-shadow: inset 0 1px #ffffff0f; flex: none }
+.toggle-ui::after { content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; background: #f2f1ef; border-radius: 50%; box-shadow: 0 1px 3px #0006 }
+[aria-checked=true] .toggle-ui { background: #f4b26e }
+[aria-checked=true] .toggle-ui::after { left: 23px; background: #25211d }
+.status-label { color: var(--secondary); font-size: 13px; line-height: 1.45; font-weight: 480 }
+.is-on .status-label { color: #d7c2a6 }
+.next-alarm { align-self: center; flex: none; width: min(100%, 282px); display: grid; grid-template-columns: 1fr 65px; gap: 9px; align-items: center; margin-bottom: 14px; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 10px 0 10px 1px; text-align: left }
+.next-time { text-align: left; padding: 1px 8px 1px 10px; border-radius: 12px; background: transparent; min-height: 51px; min-width: 0; }
+.next-label { display: block; color: #bfbfc3; font-size: 12px; font-weight: 610; letter-spacing: .035em; margin-bottom: 2px }
+.next-value { color: var(--amber); font-size: 32px; font-variant-numeric: tabular-nums; letter-spacing: -.06em; line-height: 1.12; font-weight: 640; white-space: nowrap }
+.next-day { font-size: 17px; color: var(--amber); letter-spacing: 0; margin-right: 8px }
+.art-button { display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 3px; border-radius: 10px; background: transparent; }
+.art { display: block; height: 100%; width: 100%; border-radius: 8px; background-color: #39312b; background-image: var(--cover, linear-gradient(155deg,#20171a,#ab5e3d 46%,#2b4750 47%,#0e1a21)); background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px #ffffff29 }
+.art.alt-1 { background-image: radial-gradient(ellipse at 68% 26%, #f0b28d 0 13%, transparent 14%), linear-gradient(165deg, #533039 42%, #183347 43% 65%, #152736 66%); }
+.art.alt-2 { background-image: linear-gradient(122deg,#1d2723 29%,#769278 30% 41%,#39483d 42% 66%,#c5a977 67% 72%,#282823 74%); }
+.art.alt-3 { background-image: radial-gradient(circle at 46% 54%, #e3c1a7 0 19%, #ad725f 21% 38%, #352c37 40% 58%, #222537 61%); }
+
+.week-pane { padding: 14px var(--pad) 12px; min-width: 0 }
+.page-title { font-size: 31px; font-weight: 720; letter-spacing: -.055em; line-height: 1.25; margin: 0 0 15px; }
+.week-list { display: grid; padding: 0; margin: 0; list-style: none; border-top: 1px solid var(--hairline) }
+.day-row { height: 68px; display: grid; grid-template-columns: 1fr 48px 44px; align-items: center; gap: 5px; padding: 0 1px 0 0; border-bottom: 1px solid var(--hairline); min-width: 0 }
+.day-row.today { background: #17130e; }
+.day-time { color: inherit; display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; min-width: 0; min-height: 48px; text-align: left; gap: 8px; border-radius: 8px; padding: 0 6px 0 9px; background: transparent; }
+.day-name { font-size: 14px; font-weight: 590; color: #c5c4c3 }
+.day-details { min-width: 0; display: flex; gap: 0 8px; flex-wrap: wrap; align-items: baseline }
+.row-time { font-size: 24px; font-weight: 590; font-variant-numeric: tabular-nums; letter-spacing: -.047em; line-height: 1.08 }
+.today .day-name, .today .row-time { color: var(--amber) }
+.day-track { color: var(--secondary); font-size: 11px; line-height: 1.3; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.day-row.inactive .row-time { color: #9a989e; font-size: 18px }
+.preview-btn { border-radius: 50%; background: transparent; min-height: 44px; min-width: 44px; display: inline-grid; place-items: center; color: #d7d4d1; }
+.preview-btn:disabled { opacity: .26; cursor: default }
+
+.ring-pane { height: 100%; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; padding: 10px var(--pad) 23px; text-align: center; min-height: 0; overflow: auto }
+.ring-time { color: var(--amber); font-size: 44px; font-weight: 640; font-variant-numeric: tabular-nums; letter-spacing: -.06em; line-height: 1; margin-top: 4px }
+.ring-label { color: #d0cbc4; font-size: 14px; font-weight: 600 }
+.ring-media { display: grid; justify-items: center; width: 100%; min-width: 0; align-items: center; gap: 15px; padding: 14px 0; }
+.ring-media .art { width: min(100%, 318px); aspect-ratio: 1; height: auto; border-radius: 22px }
+.track-title { margin: 0; font-size: 24px; letter-spacing: -.025em; line-height: 1.15 }
+.track-meta { margin: 5px 0 0; color: var(--secondary); font-size: 14px; }
+.stop { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: min(100%, 280px); min-height: 55px; border-radius: 99px; color: #241b11; background: #f7b577; font-weight: 710; }
+.ring-pane:has(.art) .stop:hover { background: #ffca9a }
+.se .ring-media .art, .outer .ring-media .art { width: 229px }
+.se .ring-pane, .outer .ring-pane { padding-bottom: 12px }
+.se .foot-controls, .outer .foot-controls { padding-bottom: 11px }
+.se .week-pane, .outer .week-pane { padding-top: 7px }
+.se .day-row, .outer .day-row { height: 61px }
+
+.spread { display: grid; height: 100%; width: 100%; min-height: 0; grid-template-columns: 1fr 1fr; column-gap: 35px }
+.spread .clock-pane { padding: 0 6px 0 var(--pad) }
+.spread .week-pane { padding: 16px var(--pad) 12px 6px; align-self: center; max-height: 100%; overflow: auto; scrollbar-width: none }
+.spread .clock-stage { flex: 1 }
+.spread .foot-controls { padding-bottom: 14px }
+.inner .spread { grid-template-columns: 1fr; grid-template-rows: 322px 1fr; gap: 30px; }
+.inner .spread .clock-pane { padding: 0 var(--pad); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 0 33px; }
+.inner .spread .clock-stage { grid-row: 1 / 3; align-self: stretch; }
+.inner .spread .next-alarm { align-self: end; margin-bottom: 10px; }
+.inner .spread .foot-controls { align-self: start; }
+.inner .spread .clock-pane:not(.is-on) .foot-controls { grid-row: 1 / 3; align-self: center; }
+.inner .spread .week-pane { align-self: stretch; padding: 0 var(--pad) 8px; }
+.inner .page-title { font-size: 28px; margin-bottom: 10px; }
+.inner .spread .day-row { height: 55px; }
+.inner-wide .spread, .inner-wide .ring-pane {
+  grid-template-columns: var(--left-panel) minmax(0, 1fr);
+  column-gap: calc(2 * var(--fold-clearance));
+}
+.inner-wide .spread .clock-pane, .inner-wide .ring-media { padding-inline: var(--fold-clearance) 0 }
+.inner-wide .spread .week-pane { padding-inline: 0 var(--pad) }
+.inner-wide .spread .day-row { height: 60px; }
+.inner-wide .ring-pane, .landscape .ring-pane { grid-template-rows: 1fr 1fr; }
+.inner-wide .ring-pane { padding-inline: 0 }
+.landscape .ring-pane { grid-template-columns: 1fr 1fr; column-gap: 36px }
+.inner-wide .ring-media, .landscape .ring-media { grid-column: 1; grid-row: 1 / 3; }
+.inner-wide .ring-heading, .landscape .ring-heading { align-self: end; }
+.inner-wide .stop, .landscape .stop { grid-column: 2; align-self: start; margin-top: 20px; }
+.inner-wide .prefs { margin: 0 0 0 var(--right-panel-start); padding-inline: 0 var(--pad) }
+.fold-guide { position: absolute; z-index: 2; top: var(--safe-top); bottom: var(--safe-bottom); left: var(--fold-center); translate: -50% 0; border-left: 1px dashed #8c8c90; opacity: .58; pointer-events: none }
+.landscape .ring-media .art { width: 180px }
+.landscape .clock-pane { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 0 35px }
+.landscape .clock-stage { grid-column: 1; grid-row: 1 / 3 }
+.landscape .next-alarm { align-self: end }
+.landscape .foot-controls { align-self: start }
+.landscape .clock-pane:not(.is-on) .foot-controls { grid-row: 1 / 3; align-self: center }
+.landscape .week-list { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 52px); grid-auto-flow: column; column-gap: 25px; }
+.landscape .day-row { height: 52px; }
+.flip-clock { display: flex; gap: 9px; align-items: center; justify-content: center; font-size: 102px; font-weight: 660; line-height: 1; letter-spacing: -.08em; font-variant-numeric: tabular-nums }
+.flip-clock span { display: inline-grid; place-items: center; width: 119px; height: 139px; border-radius: 17px; padding-right: .07em; background: linear-gradient(#272727 49.4%,#090909 49.5%,#090909 50.2%,#303030 50.3%); box-shadow: inset 0 1px #ffffff25; }
+.flip-clock b { color: #777673; font-size: 50px; font-weight: 660; padding: 0 3px 8px 0; }
+
+.sheet-shade { position: absolute; inset: 0; z-index: 3; background: #0009; }
+.sheet { position: absolute; bottom: 0; left: 0; right: var(--rail); z-index: 4; background: #202022; border: 1px solid #49494b; border-bottom: 0; padding: 7px var(--pad) max(25px, var(--safe-bottom)); border-radius: 32px 32px 0 0; max-height: calc(100% - 30px); overflow: auto; }
+.inner .sheet { left: 110px; right: 110px; }
+.inner-wide .sheet { left: var(--right-panel-start); }
+.sheet-grab { width: 35px; height: 4px; margin: 0 auto 11px; border-radius: 8px; background: #808085; }
+.sheet-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 5px; }
+.sheet-bar button { min-height: 44px; padding: 0 7px; background: transparent; border-radius: 15px; color: #f3eee9; font-size: 14px; text-align: left; }
+.sheet-bar .save { text-align: right; color: var(--amber); font-weight: 680; }
+.sheet-bar h3 { margin: 0; font-size: 16px; text-align: center; }
+.sheet-row, .pref-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 55px; width: 100%; color: inherit; background: transparent; padding: 0 12px; text-align: left; font-size: 16px; border-bottom: 1px solid #ffffff19; }
+.sheet-row:last-child, .pref-row:last-child { border-bottom: 0 }
+.sheet-row > span:first-child { min-width: 0 }
+.sheet-row[role=switch] { cursor: pointer }
+.group { border-radius: 19px; background: #29292b; overflow: hidden; margin-top: 9px; }
+.time-picker { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center; min-height: 154px; margin: 6px 0 4px; }
+.time-picker::before { content: ""; position: absolute; inset: 50% 16% auto; height: 48px; translate: 0 -50%; border-radius: 11px; background: #363639; }
+.time-column { position: relative; display: grid; justify-items: center; grid-template-rows: 34px 48px 34px; align-items: center; color: #a9a9ae; font-size: 19px; font-variant-numeric: tabular-nums; }
+.time-colon { position: relative; color: #f5f5f4; font-size: 25px; }
+.time-column input { color: #f5f5f4; width: 60px; height: 48px; font-size: 29px; font-variant-numeric: tabular-nums; text-align: center; background: transparent; border: 0; border-radius: 8px; padding: 0; }
+.time-column input::-webkit-inner-spin-button { appearance: none; }
+.clock-presentation { height: 100%; display: grid; place-items: center; padding: 0 var(--pad); background: transparent; width: 100%; }
+.inner-wide .clock-presentation { width: var(--left-panel); padding-inline: var(--fold-clearance) 0; }
+.song-choice { min-height: 56px; padding-left: 10px; }
+.song-choice .art { width: 36px; height: 36px; flex: none; }
+.song-name { flex: 1; min-width: 0; }
+.song-name small { display: block; color: var(--secondary); font-size: 11px; margin-top: 3px; }
+.pick-check { color: var(--amber); font-weight: 700; padding-right: 3px }
+.prefs { padding: 15px var(--pad); max-width: 620px; margin: auto; }
+.prefs-label { margin: 24px 0 0 12px; font-size: 13px; color: var(--secondary); }
+.pref-row input[type=range] { max-width: 55%; accent-color: #efb472 }
+.sheet .secondary { color: var(--secondary) }
+</style>
+</head>
+<body>
+<main class="board">
+  <header class="masthead">
+    <div class="project">
+      <div class="project-mark" id="project-mark" aria-hidden="true"></div>
+      <div>
+        <h1>Weekly Alarm</h1>
+        <p class="subtitle">Wake up to a different song each day.<br>iOS 27 design concept</p>
+      </div>
+    </div>
+    <nav class="board-tabs" aria-label="View">
+      <button type="button" data-view="gallery" aria-pressed="true">Screens</button>
+      <button type="button" data-view="play" aria-pressed="false">Interactive Preview</button>
+    </nav>
+  </header>
+  <div id="gallery">
+    <section class="section" id="core">
+      <div class="section-head"><h2>Core Screens</h2><p>Standard iPhone · 402 × 874 pt</p></div>
+      <div class="gallery-grid" id="core-grid"></div>
+    </section>
+    <section class="section" id="duo">
+      <div class="section-head"><h2>iPhone Duo</h2><p>Clock on the outer display · Clock and schedule on the inner display</p></div>
+      <div class="duo-grid" id="duo-grid"></div>
+    </section>
+    <section class="section" id="edit">
+      <div class="section-head"><h2>Settings and Editing</h2><p>Change the time and songs for each day</p></div>
+      <div class="gallery-grid detail-grid" id="detail-grid"></div>
+    </section>
+  </div>
+  <section class="play" id="play" hidden>
+    <div class="play-controls">
+      <label class="device-select">Display <select id="device-select"></select></label>
+      <nav class="state-tabs" aria-label="Preview screen">
+        <button type="button" data-demo="off">Alarm Off</button>
+        <button type="button" data-demo="on" aria-pressed="true">Alarm On</button>
+        <button type="button" data-demo="week">Weekly Alarms</button>
+        <button type="button" data-demo="edit">Edit Time</button>
+        <button type="button" data-demo="ring">Ringing</button>
+      </nav>
+    </div>
+    <div class="play-canvas" id="play-canvas"></div>
+    <p class="play-note">Alarm settings and edits carry over when you switch displays. Song titles and artwork are samples. The play button previews the playback state.</p>
+  </section>
+  <footer>
+    <a href="https://shinyamatsuyama.blogspot.com/2011/09/blog-post_30.html">Original 2011 Screens</a>
+    <a href="https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo">Apple’s iPhone Duo Design Guidelines</a>
+  </footer>
+</main>
+<script>
+'use strict';
+
+const devices = {
+  se: { label: 'iPhone SE', width: 375, height: 667, radius: 0 },
+  mini: { label: 'iPhone mini', width: 375, height: 812, radius: 40 },
+  notch: { label: 'iPhone 17e / 16e', width: 390, height: 844, radius: 43 },
+  compact: { label: 'iPhone 16 / 15', width: 393, height: 852, radius: 44 },
+  phone: { label: 'Standard iPhone', width: 402, height: 874, radius: 46 },
+  air: { label: 'iPhone Air', width: 420, height: 912, radius: 47 },
+  plus: { label: 'iPhone Plus', width: 430, height: 932, radius: 48 },
+  max: { label: 'iPhone Pro Max', width: 440, height: 956, radius: 49 },
+  landscape: { label: 'iPhone Landscape', width: 874, height: 402, radius: 46, flipClock: true },
+  outer: { label: 'Duo Outer Display', width: 466, height: 678, radius: 42, rail: true },
+  'outer-wide': { label: 'Duo Outer Landscape', width: 678, height: 466, radius: 42, rail: true, flipClock: true, className: 'outer landscape' },
+  inner: { label: 'Duo Inner Portrait', width: 669, height: 951, radius: 44, spread: true },
+  'inner-wide': { label: 'Duo Inner Landscape', width: 951, height: 669, radius: 44, rail: true, spread: true },
+};
+
+const songs = [
+  { title: 'Morning Light', artist: 'Daybreak', cover: 0 },
+  { title: 'Quiet Hours', artist: 'Still Water', cover: 1 },
+  { title: 'First Train', artist: 'Platform', cover: 2 },
+  { title: 'Blue Room', artist: 'Window Seat', cover: 3 },
+];
+
+const initialDays = [
+  { day: 'Sunday', time: '08:00', enabled: false, tracks: [] },
+  { day: 'Monday', time: '06:30', enabled: true, tracks: [1] },
+  { day: 'Tuesday', time: '06:45', enabled: true, tracks: [2] },
+  { day: 'Wednesday', time: '07:00', enabled: true, tracks: [0, 3] },
+  { day: 'Thursday', time: '06:45', enabled: true, tracks: [3] },
+  { day: 'Friday', time: '07:15', enabled: true, tracks: [2] },
+  { day: 'Saturday', time: '08:30', enabled: true, tracks: [1] },
+];
+const today = 3;
+const demo = {
+  device: 'phone', screen: 'clock', enabled: true, days: structuredClone(initialDays),
+  sheet: null, preview: null, fade: true, clockOnly: false, volume: 65,
+};
+const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const dims = ({ width, height }) => `${width} × ${height} pt`;
+
+const tickMarks = Array.from({ length: 60 }, (_, index) => {
+  const kind = index % 5 === 0 ? ' major' : '';
+  return `<i class="tick${kind}" style="--angle:${index * 6}deg"></i>`;
+}).join('');
+
+function dial(alarmAngle = null) {
+  return `<div class="dial" role="img" aria-label="Analog clock, 6:42 AM">
+    ${tickMarks}
+    ${alarmAngle === null ? '' : `<i class="hand alarm-hand" style="--angle:${alarmAngle}deg"></i>`}
+    <i class="hand hour" style="--angle:201deg"></i>
+    <i class="hand minute" style="--angle:252deg"></i>
+    <i class="hand second" style="--angle:123deg"></i>
+  </div>`;
+}
+
+function symbol(kind) {
+  const glyph = kind === 'gear' ? '⚙︎' : '';
+  return `<span class="symbol ${kind}" aria-hidden="true">${glyph}</span>`;
+}
+
+function tool(kind, label, action, active = false) {
+  return `<button class="tool" type="button" data-action="${action}" aria-label="${label}" title="${label}" data-active="${active}">${symbol(kind)}</button>`;
+}
+
+function status(state) {
+  const currentTime = state.screen === 'ring' ? state.days[today].time.replace(/^0/, '') : '6:42';
+  return `<div class="island" aria-hidden="true"></div>
+    <div class="status" aria-hidden="true"><span>${currentTime}</span><span class="status-icons">
+      <span class="signal"><i></i><i></i><i></i><i></i></span><span class="battery"></span></span></div>
+    <div class="home-indicator" aria-hidden="true"></div>`;
+}
+
+function toolbar(state, profile) {
+  if (state.screen === 'ring') return '';
+  const inSubPage = state.screen === 'week' || state.screen === 'prefs';
+  const leading = inSubPage ? tool('back', 'Back to Clock', 'clock') : tool('gear', 'Settings', 'prefs');
+  const trailing = inSubPage || profile.spread ? '<span class="spacer"></span>' : tool('list', 'Weekly Alarms', 'week');
+  const title = state.screen === 'clock' ? 'Weekly Alarm' : '';
+  return `<nav class="toolbar" aria-label="App Navigation">${leading}<span class="toolbar-title">${title}</span>${trailing}</nav>`;
+}
+
+function toggle() {
+  return `<span class="toggle-ui" aria-hidden="true"></span>`;
+}
+
+function art(songIndex = 0) {
+  if (songIndex === null) return `<span class="art empty-art" style="background:#202023; display:grid;place-items:center;color:#a4a3a5" aria-hidden="true">♪</span>`;
+  return `<span class="art alt-${songs[songIndex].cover}" aria-hidden="true"></span>`;
+}
+
+function nextIndex(days) {
+  for (let offset = 0; offset < days.length; offset++) {
+    const index = (today + offset) % days.length;
+    if (days[index].enabled && (offset > 0 || days[index].time > '06:42')) return index;
+  }
+  return days[today].enabled ? today : null;
+}
+
+function trackName(tracks) {
+  if (!tracks.length) return 'Choose Songs';
+  const suffix = tracks.length > 1 ? ` +${tracks.length - 1}` : '';
+  return `${songs[tracks[0]].title}${suffix}`;
+}
+
+function clockFace(variant, alarmAngle = null) {
+  return devices[variant].flipClock
+    ? '<div class="flip-clock" role="img" aria-label="6:42 AM"><span>06</span><b>:</b><span>42</span></div>'
+    : dial(alarmAngle);
+}
+
+function clockPane(state, variant) {
+  const upcoming = nextIndex(state.days);
+  const alarm = upcoming === null ? null : state.days[upcoming];
+  const showNext = state.enabled && alarm !== null;
+  const statusText = !state.enabled ? 'OFF' : alarm === null ? 'No alarms scheduled' : 'ON';
+  const [hour, minute] = showNext ? alarm.time.split(':').map(Number) : [0, 0];
+  const face = clockFace(variant, showNext ? hour * 30 + minute * .5 : null);
+  return `<div class="clock-pane ${showNext ? 'is-on' : ''}">
+    <div class="clock-stage">${face}</div>
+    ${showNext ? `<div class="next-alarm">
+      <button class="next-time" type="button" data-action="edit:${upcoming}" aria-label="Edit ${alarm.day} alarm, ${esc(alarm.time)}">
+        <span class="next-label">NEXT ALARM</span>
+        <span class="next-value"><span class="next-day">${alarm.day.slice(0, 3).toUpperCase()}</span>${esc(alarm.time)}</span>
+      </button>
+      <button class="art-button" type="button" data-action="songs:${upcoming}" aria-label="Edit ${alarm.day} songs">${art(alarm.tracks[0] ?? null)}</button>
+    </div>` : ''}
+    <div class="foot-controls">
+      <button class="master-switch" type="button" role="switch" aria-checked="${state.enabled}" data-action="master">Alarm Switch${toggle()}</button>
+      <span class="status-label">${statusText}</span>
+    </div>
+  </div>`;
+}
+
+function weekPane(state) {
+  const next = state.enabled ? nextIndex(state.days) : null;
+  return `<div class="week-pane">
+    <h2 class="page-title">Weekly Alarms</h2>
+    <ul class="week-list">${state.days.map((entry, index) => {
+      const track = trackName(entry.tracks);
+      return `<li class="day-row ${index === next ? 'today' : ''} ${entry.enabled ? '' : 'inactive'}">
+        <button class="day-time" type="button" data-action="edit:${index}" aria-label="Edit ${entry.day} alarm, ${entry.enabled ? esc(entry.time) : 'off'}${index === next ? ', next alarm' : ''}">
+          <span class="day-name">${entry.day.slice(0, 3).toUpperCase()}</span>
+          <span class="day-details"><span class="row-time">${entry.enabled ? esc(entry.time) : 'Off'}</span>
+            ${entry.enabled ? `<span class="day-track">${track}</span>` : ''}</span>
+        </button>
+        <button class="art-button" type="button" data-action="songs:${index}" aria-label="Edit ${entry.day} songs">${art(entry.tracks[0] ?? null)}</button>
+        <button class="preview-btn" type="button" data-action="preview:${index}" aria-label="${state.preview === index ? 'Stop' : 'Play'} ${entry.day} preview" aria-pressed="${state.preview === index}" ${entry.tracks.length ? '' : 'disabled'}>${symbol(state.preview === index ? 'pause-icon' : 'play-icon')}</button>
+      </li>`;
+    }).join('')}</ul>
+  </div>`;
+}
+
+function ringPane(state) {
+  const alarm = state.days[today];
+  const songIndex = alarm.tracks[0] ?? null;
+  const track = songIndex === null ? { title: 'Alarm Sound', artist: '' } : songs[songIndex];
+  return `<div class="ring-pane">
+    <div class="ring-heading"><span class="ring-label">Alarm</span><div class="ring-time">${esc(alarm.time)}</div></div>
+    <div class="ring-media">${art(songIndex)}
+      <div><h2 class="track-title">${track.title}</h2>${track.artist ? `<p class="track-meta">${track.artist}</p>` : ''}</div>
+    </div>
+    <button class="stop" type="button" data-action="stop">${symbol('stop-icon')}Stop</button>
+  </div>`;
+}
+
+function prefsPane(state) {
+  return `<div class="prefs">
+    <h2 class="page-title">Settings</h2>
+    <p class="prefs-label">Alarm</p>
+    <div class="group">
+      <label class="pref-row">Volume <input type="range" min="0" max="100" value="${state.volume}" data-input="volume"></label>
+      <button class="pref-row" type="button" role="switch" aria-checked="${state.fade}" data-action="pref:fade">Fade In${toggle()}</button>
+    </div>
+    <p class="prefs-label">Clock</p>
+    <div class="group">
+      <button class="pref-row" type="button" role="switch" aria-checked="${state.clockOnly}" data-action="pref:clockOnly">Clock Only${toggle()}</button>
+    </div>
+  </div>`;
+}
+
+function sheetMarkup(state) {
+  const sheet = state.sheet;
+  if (!sheet) return '';
+  const entry = state.days[sheet.index];
+  const title = sheet.kind === 'edit' ? `${entry.day} Alarm` : `${entry.day} Songs`;
+  const [hour, minute] = sheet.time.split(':').map(Number);
+  const pad = (n) => String(n).padStart(2, '0');
+  const wheelColumn = (name, label, amount, modulus) => `<label class="time-column" data-column="${name}">
+      <span data-step="-1" aria-hidden="true">${pad((amount + modulus - 1) % modulus)}</span>
+      <input type="number" inputmode="numeric" min="0" max="${modulus - 1}" value="${pad(amount)}" data-input="${name}" aria-label="${label}">
+      <span data-step="1" aria-hidden="true">${pad((amount + 1) % modulus)}</span>
+    </label>`;
+  const content = sheet.kind === 'edit'
+    ? `<div class="time-picker" role="group" aria-label="${title}">
+         ${wheelColumn('hour', 'Hour', hour, 24)}<span class="time-colon" aria-hidden="true">:</span>${wheelColumn('minute', 'Minute', minute, 60)}
+       </div>
+       <div class="group">
+         <button class="sheet-row" type="button" role="switch" aria-checked="${sheet.enabled}" data-action="day-toggle">Alarm${toggle()}</button>
+         <button class="sheet-row" type="button" data-action="edit-song">Songs <span class="secondary">${sheet.tracks.length} selected ${symbol('chevron')}</span></button>
+       </div>`
+    : `<div class="group">${songs.map((song, index) => `<button class="sheet-row song-choice" type="button" data-action="song:${index}" aria-pressed="${sheet.tracks.includes(index)}">
+          ${art(index)}<span class="song-name">${song.title}<small>${song.artist}</small></span><span class="pick-check">${sheet.tracks.includes(index) ? '✓' : ''}</span>
+        </button>`).join('')}</div>
+        <div class="group">
+          <button class="sheet-row" type="button" role="switch" aria-checked="${sheet.shuffle}" data-action="song-option:shuffle">Shuffle${toggle()}</button>
+          <button class="sheet-row" type="button" role="switch" aria-checked="${sheet.repeat}" data-action="song-option:repeat">Repeat${toggle()}</button>
+        </div>`;
+  return `<div class="sheet-shade" data-action="cancel" aria-hidden="true"></div>
+    <div class="sheet" data-sheet-kind="${sheet.kind}" role="dialog" aria-modal="true" aria-label="${title}">
+      <div class="sheet-grab" aria-hidden="true"></div>
+      <div class="sheet-bar">
+        <button type="button" data-action="cancel">${sheet.fromEdit ? 'Back' : 'Cancel'}</button>
+        <h3>${title}</h3>
+        <button class="save" type="button" data-action="save">Done</button>
+      </div>${content}
+    </div>`;
+}
+
+function deviceArtboard(variant, state, interactive) {
+  const profile = devices[variant];
+  const showClockOnly = state.clockOnly && state.screen === 'clock' && !state.sheet;
+  let content;
+  if (showClockOnly) content = `<button class="clock-presentation" type="button" data-action="pref:clockOnly" aria-label="Exit Clock Only View">${clockFace(variant)}</button>`;
+  else if (state.screen === 'ring') content = ringPane(state);
+  else if (state.screen === 'prefs') content = prefsPane(state);
+  else if (profile.spread) content = `<div class="spread">${clockPane(state, variant)}${weekPane(state)}</div>`;
+  else if (state.screen === 'week') content = weekPane(state);
+  else content = clockPane(state, variant);
+  const buttons = showClockOnly ? '' : toolbar(state, profile);
+  const collapsed = !interactive ? 'inert aria-hidden="true"' : '';
+  const foldGuide = !interactive && variant === 'inner-wide' ? '<div class="fold-guide" aria-hidden="true"></div>' : '';
+  return `<div class="device ${profile.className ?? variant} ${profile.rail ? 'rail' : ''}" data-screen="${state.screen}" style="--w:${profile.width}px;--h:${profile.height}px;--radius:${profile.radius}px" ${collapsed}>
+    ${status(state)}
+    ${profile.rail ? `<div ${state.sheet ? 'inert' : ''}>${buttons}</div>` : ''}
+    <div class="screen" ${state.sheet ? 'inert' : ''}>${profile.rail ? '' : buttons}<div class="app-content">${content}</div></div>
+    ${foldGuide}
+    ${sheetMarkup(state)}
+  </div>`;
+}
+
+function figure(variant, state, label, annotation, interactive = false) {
+  const profile = devices[variant];
+  return `<figure class="figure" data-variant="${variant}" style="--device-width:${profile.width}px">
+    <div class="screen-slot" style="--radius:${profile.radius}px">${deviceArtboard(variant, state, interactive)}</div>
+    <figcaption><strong>${label}</strong>${annotation ? `<small>${annotation}</small>` : ''}</figcaption>
+  </figure>`;
+}
+
+function example(screen = 'clock', enabled = true, sheetKind = null) {
+  const sample = { ...demo, screen, enabled };
+  if (sheetKind) sample.sheet = { ...initialDays[today], kind: sheetKind, index: today };
+  return sample;
+}
+
+const observer = new ResizeObserver((entries) => {
+  for (const { target, contentRect } of entries) {
+    const profile = devices[target.closest('.figure').dataset.variant];
+    const scale = Math.min(contentRect.width / profile.width, 1);
+    target.style.setProperty('--scale', scale);
+    const desiredHeight = profile.height * scale;
+    if (Math.abs(target.clientHeight - desiredHeight) >= 1) target.style.height = `${desiredHeight}px`;
+  }
+});
+
+function observeSlots(container) {
+  for (const slot of container.querySelectorAll('.screen-slot')) {
+    slot.style.aspectRatio = (() => {
+      const { width, height } = devices[slot.closest('.figure').dataset.variant];
+      return `${width} / ${height}`;
+    })();
+    observer.observe(slot);
+  }
+}
+
+document.querySelector('#project-mark').innerHTML = dial(220);
+document.querySelector('#core-grid').innerHTML = [
+  figure('phone', example('clock', false), 'Alarm Off', 'Set the alarm before bed'),
+  figure('phone', example(), 'Alarm On', 'Tap the time or artwork to edit'),
+  figure('phone', example('week'), 'Weekly Alarms', 'A time and songs for each day'),
+  figure('phone', example('ring'), 'Ringing'),
+].join('');
+document.querySelector('#duo-grid').innerHTML = [
+  figure('outer', example(), 'Outer Display', dims(devices.outer)),
+  figure('inner', example(), 'Inner · Portrait', dims(devices.inner)),
+  figure('inner-wide', example(), 'Inner · Landscape', `${dims(devices['inner-wide'])} · Dashed line marks the fold`),
+].join('');
+document.querySelector('#detail-grid').innerHTML = [
+  figure('phone', example('week', true, 'edit'), 'Edit Alarm', 'Time and on/off'),
+  figure('phone', example('week', true, 'songs'), 'Choose Songs', 'Shuffle and repeat'),
+  figure('phone', example('prefs'), 'Settings', 'Sound and clock display'),
+].join('');
+observeSlots(document.querySelector('#gallery'));
+
+const gallery = document.querySelector('#gallery');
+const play = document.querySelector('#play');
+const canvas = document.querySelector('#play-canvas');
+const select = document.querySelector('#device-select');
+
+select.innerHTML = Object.entries(devices).map(([key, device]) =>
+  `<option value="${key}">${device.label} · ${dims(device)}</option>`
+).join('');
+select.value = demo.device;
+
+function renderPlay(focusAction) {
+  const oldSlot = canvas.querySelector('.screen-slot');
+  const oldSheet = canvas.querySelector('.sheet');
+  const sheetKind = oldSheet?.dataset.sheetKind;
+  const sheetScroll = oldSheet?.scrollTop ?? 0;
+  const listScroll = canvas.querySelector('.app-content')?.scrollTop ?? 0;
+  const oldScreen = canvas.querySelector('.device')?.dataset.screen;
+  const weekScroll = canvas.querySelector('.spread .week-pane')?.scrollTop ?? 0;
+  if (oldSlot) observer.unobserve(oldSlot);
+  canvas.innerHTML = figure(demo.device, demo, devices[demo.device].label, dims(devices[demo.device]), true);
+  observeSlots(canvas);
+  const newSheet = canvas.querySelector('.sheet');
+  const newList = canvas.querySelector('.app-content');
+  const newWeek = canvas.querySelector('.spread .week-pane');
+  if (newSheet && sheetKind === newSheet.dataset.sheetKind) newSheet.scrollTop = sheetScroll;
+  if (newList && oldScreen === demo.screen) newList.scrollTop = listScroll;
+  if (newWeek) newWeek.scrollTop = weekScroll;
+  const focus = focusAction ? [...canvas.querySelectorAll('[data-action]')].find((button) => button.dataset.action === focusAction) : null;
+  if (focus) focus.focus({ preventScroll: true });
+  const current = demo.sheet ? 'edit' : demo.screen === 'clock' ? (demo.enabled ? 'on' : 'off') : demo.screen;
+  for (const control of document.querySelectorAll('[data-demo]')) {
+    control.setAttribute('aria-pressed', String(control.dataset.demo === current));
+  }
+}
+
+function openSheet(kind, index) {
+  const day = demo.days[index];
+  demo.sheet = { ...day, kind, index, shuffle: day.shuffle ?? false, repeat: day.repeat ?? false };
+}
+
+function handleAction(action) {
+  const [name, value] = action.split(':');
+  let focus = action;
+  switch (name) {
+    case 'clock':
+    case 'week':
+    case 'prefs':
+      demo.screen = name;
+      demo.preview = null;
+      focus = null;
+      break;
+    case 'master':
+      demo.enabled = !demo.enabled;
+      break;
+    case 'stop':
+      demo.enabled = false;
+      demo.screen = 'clock';
+      focus = 'master';
+      break;
+    case 'edit':
+    case 'songs':
+      openSheet(name, Number(value));
+      focus = 'cancel';
+      break;
+    case 'edit-song':
+      demo.sheet.kind = 'songs';
+      demo.sheet.fromEdit = true;
+      demo.sheet.previous = { tracks: demo.sheet.tracks, shuffle: demo.sheet.shuffle, repeat: demo.sheet.repeat };
+      focus = 'cancel';
+      break;
+    case 'cancel':
+      if (demo.sheet.fromEdit) {
+        Object.assign(demo.sheet, demo.sheet.previous, { kind: 'edit', fromEdit: false });
+        focus = 'edit-song';
+      } else {
+        focus = `${demo.sheet.kind}:${demo.sheet.index}`;
+        demo.sheet = null;
+      }
+      break;
+    case 'save':
+      if (demo.sheet.fromEdit) {
+        demo.sheet.kind = 'edit';
+        demo.sheet.fromEdit = false;
+        focus = 'edit-song';
+      } else {
+        const { index, time, enabled, tracks, shuffle, repeat, kind } = demo.sheet;
+        demo.days[index] = { ...demo.days[index], time, enabled, tracks, shuffle, repeat };
+        demo.sheet = null;
+        focus = `${kind}:${index}`;
+      }
+      break;
+    case 'day-toggle':
+      demo.sheet.enabled = !demo.sheet.enabled;
+      break;
+    case 'song':
+      const track = Number(value);
+      demo.sheet.tracks = demo.sheet.tracks.includes(track)
+        ? demo.sheet.tracks.filter((item) => item !== track)
+        : [...demo.sheet.tracks, track];
+      break;
+    case 'song-option':
+      demo.sheet[value] = !demo.sheet[value];
+      break;
+    case 'preview':
+      demo.preview = demo.preview === Number(value) ? null : Number(value);
+      break;
+    case 'pref':
+      demo[value] = !demo[value];
+      break;
+  }
+  renderPlay(focus);
+}
+
+function setView(view) {
+  gallery.hidden = view !== 'gallery';
+  play.hidden = view !== 'play';
+  for (const button of document.querySelectorAll('[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  if (view === 'play') renderPlay();
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button, [data-action]');
+  if (!button) return;
+  if (button.dataset.view) {
+    setView(button.dataset.view);
+  } else if (button.dataset.demo) {
+    const screen = button.dataset.demo;
+    demo.sheet = null;
+    demo.preview = null;
+    demo.screen = ['on', 'off'].includes(screen) ? 'clock' : screen === 'edit' ? 'week' : screen;
+    if (screen === 'off' || screen === 'on') demo.enabled = screen === 'on';
+    if (screen === 'edit') openSheet('edit', today);
+    renderPlay();
+  } else if (button.dataset.action && canvas.contains(button)) {
+    handleAction(button.dataset.action);
+  }
+});
+
+canvas.addEventListener('input', (event) => {
+  const input = event.target;
+  const kind = input.dataset.input;
+  if (kind === 'volume') demo.volume = Number(input.value);
+  if ((kind !== 'hour' && kind !== 'minute') || !demo.sheet || !input.value || !input.validity.valid) return;
+  const number = Number(input.value);
+  const modulus = Number(input.max) + 1;
+  const pad = (n) => String(n).padStart(2, '0');
+  const current = demo.sheet.time.split(':');
+  current[kind === 'hour' ? 0 : 1] = pad(number);
+  demo.sheet.time = current.join(':');
+  for (const marker of input.parentElement.querySelectorAll('[data-step]')) {
+    marker.textContent = pad((number + modulus + Number(marker.dataset.step)) % modulus);
+  }
+});
+canvas.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && demo.sheet) handleAction('cancel');
+});
+select.addEventListener('change', () => {
+  demo.device = select.value;
+  renderPlay();
+});
+
+const params = new URLSearchParams(location.search);
+if (params.has('device') && Object.hasOwn(devices, params.get('device'))) {
+  demo.device = params.get('device');
+  select.value = demo.device;
+  setView('play');
+}
+</script>
+</body>
+</html>
